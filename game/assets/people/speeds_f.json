@@ -1,0 +1,10 @@
+{
+ "f_gestic_listen_neutral_01": 0.0,
+ "f_gestic_talk_neutral_01": 0.0,
+ "f_idle_neutral_01": 0.0,
+ "f_run_fast_01": 5.379,
+ "f_run_neutral": 3.157,
+ "f_walk_cool_01": 0.88,
+ "f_walk_neutral": 1.295,
+ "f_walk_stroll_01": 0.926
+}

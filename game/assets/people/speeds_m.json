@@ -1,0 +1,18 @@
+{
+ "m_cell_phone_talk_01": 0.0,
+ "m_crouch_idle": 0.0,
+ "m_gestic_listen_neutral_01": 0.0,
+ "m_gestic_talk_angry_01": 0.0,
+ "m_gestic_talk_neutral_01": 0.0,
+ "m_idle_look_around_01": 0.0,
+ "m_idle_neutral_01": 0.0,
+ "m_idle_waiting_01": 0.0,
+ "m_run_fast_01": 5.839,
+ "m_run_neutral": 3.075,
+ "m_run_stop": 1.285,
+ "m_sit_chair_idle_neutral_01": 0.0,
+ "m_walk_cool_01": 1.048,
+ "m_walk_neutral": 1.402,
+ "m_walk_stroll_01": 0.693,
+ "m_wave_01": 0.0
+}

@@ -1,0 +1,6 @@
+raw/
+shots/
+game/.godot/
+docs/plan.md
+.DS_Store
+game/override.cfg
