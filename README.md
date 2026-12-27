@@ -17,7 +17,7 @@ It contains blood and gun violence and is meant for adults.
 2. Download this repository: **Code**, then **Download ZIP**, or `git clone`.
 3. Open Godot, choose **Import**, pick `game/project.godot`, and press the play button. The first start takes a minute or two, because Godot prepares the pictures and models once.
 
-Made and tested on a Mac with an M4 chip and 16 GB, where it runs at 50 to 70 frames a second in full screen.
+Made and tested on a Mac with an M4 chip and 16 GB, where it runs at about 45 to 60 frames a second in full screen.
 Nobody has tried it on Windows or Linux yet. If it is slow, lower `PIXELS` in `game/main.gd`.
 
 ## Keys
@@ -38,6 +38,7 @@ Nobody has tried it on Windows or Linux yet. If it is slow, lower `PIXELS` in `g
 - A seafront and four blocks of houses, alleys, a market, a clock tower, from late afternoon into the night
 - 32 cars and 36 people who follow the streets, wait at junctions and zebra crossings, honk, go round you, and run when there is trouble
 - Cars with weight, tyres and an engine you can hear working; they get bullet holes, smoke, burn and explode
+- Volumetric clouds in a sky with real light scattering, light beams in the haze, puddles that mirror the street, motion blur, light through skin, climbing plants grown by code
 - Bodies that fall by physics, blood, money to pick up, a health bar, and a hospital
 
 Not in it yet: police, missions, a map.

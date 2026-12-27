@@ -59,6 +59,7 @@ var roads: Roads
 var traffic: Traffic
 var loose: Array[RigidBody3D] = []  ## things a car can knock over
 var palms: Array[Vector3] = []
+var vines: Array[MeshInstance3D] = []
 var stalls: Array[RigidBody3D] = []
 var hands: Array = []  ## of the tower clock, [hour, minute] for each side
 var _atlas: Texture2D
@@ -82,6 +83,7 @@ func _ready() -> void:
 	_buildings()
 	_clock()
 	_planting()
+	_climbers()
 	_lamps()
 	_props()
 	_market()
@@ -119,11 +121,11 @@ func _streets() -> void:
 	var west := _road(Vector4(2.2, 8.6, -99, -99), Vector2(5.5, -99))
 	var east := _road(Vector4(0.2, 6.4, -99, -99), Vector2(3.3, -99))
 	var side := _road(none, Vector2(ROAD, -99), [], "asphalt_02")
-	var pave := Mats.pbr("square_concrete_pavers", 2.0, Color(1.05, 1.16, 1.26))
-	var prom := Mats.pbr("concrete_pavers_02", 1.9, Color(1.35, 1.38, 1.36))
-	var band := Mats.pbr("patterned_paving_02", 1.6)
+	var pave := Mats.paving("square_concrete_pavers", 2.0, Color(1.05, 1.16, 1.26))
+	var prom := Mats.paving("concrete_pavers_02", 1.9, Color(1.35, 1.38, 1.36))
+	var band := Mats.paving("patterned_paving_02", 1.6)
 	var soil := Mats.pbr("coast_sand_01", 2.6, Color(0.62, 0.55, 0.46))
-	var yard := Mats.pbr("concrete_floor_worn_001", 3.0, Color(0.86, 0.84, 0.80))
+	var yard := Mats.paving("concrete_floor_worn_001", 3.0, Color(0.86, 0.84, 0.80))
 	var g := Geo.new()
 
 	var from := -REACH  # the boulevard, from junction to junction
@@ -287,7 +289,7 @@ func _look(i: int, info: Dictionary) -> Dictionary:
 		_slots[key] = {
 			"wall": Mats.wall(k.wall, Color(k.tint), 3.2, k.grime, info.ground, info.floor),
 			"stone": Mats.wall("white_stucco", Color(k.trim), 2.4, k.grime * 0.8, info.ground, info.floor, 0.7),
-			"wood": Mats.flat(Color(k.wood), 0.62), "frame": Mats.flat(Color(k.frame), 0.6),
+			"wood": Mats.painted("wood_shutter", 1.1, Color(k.wood), 0.7), "frame": Mats.painted("wood_shutter", 0.9, Color(k.frame), 0.5),
 			"glass": _shared("glass", func() -> Material: return Mats.shader("window")),
 			"shopglass": _shared("shop", func() -> Material: return Mats.shader("window", {"shop": true})),
 			"metal": Mats.flat(Color(0.035, 0.035, 0.038), 0.5, 0.4), "roof": Mats.pbr("concrete_floor_worn_001", 3.0),
@@ -473,6 +475,7 @@ func _glow(at: Vector3, reach: float, power: float, until: float, tint := Color(
 	o.omni_range = reach
 	o.light_energy = power
 	o.light_color = tint
+	o.light_volumetric_fog_energy = 0.0  # hundreds of them, and no beam to see
 	o.distance_fade_enabled = true
 	o.distance_fade_begin = until
 	o.add_to_group("street_lights")
@@ -595,6 +598,82 @@ func _planting() -> void:
 			m.visibility_range_end = 95.0
 
 
+## Bougainvillea and ivy that grow where two houses meet. Each one is grown by a few rules, so no two are the same.
+func _climbers() -> void:
+	var leaf := Mats.shader("leaf", {"petals": true})
+	var bark := Mats.pbr("palm_bark", 0.5, Color(0.55, 0.46, 0.38))
+	# x and z of the wall, and which way it faces in degrees
+	for spot in [[-42.5, 0, 0], [-28.5, 0, 0], [30.5, 0, 0], [47.5, 0, 0], [120.5, 0, 0], [-138.5, 0, 0], [-30.5, -46, 180], [-50.5, -46, 180], [45.5, -46, 180], [59.5, -46, 180],
+			[-48.5, -59, 0], [47.5, -59, 0], [-44.5, -105, 180], [39.5, -105, 180], [-EDGE, -37, 90], [EDGE, -71, -90]]:
+		var plant := MeshInstance3D.new()
+		plant.mesh = _grow(bark, leaf, dice.randf_range(4.0, 8.5), dice.randf())
+		plant.transform = Transform3D(Basis(Vector3.UP, deg_to_rad(spot[2])), Vector3(spot[0], STEP, spot[1])).translated_local(Vector3(0, 0, 0.06))
+		plant.visibility_range_end = 140.0
+		plant.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+		add_child(plant)
+		vines.append(plant)
+
+
+## One climbing plant against a wall that faces +Z. Shoots wander upwards, split, and carry leaves; the ends hang over.
+func _grow(bark: Material, leaf: Material, tall: float, bloom: float) -> ArrayMesh:
+	var wood := SurfaceTool.new()
+	var green := SurfaceTool.new()
+	for st: SurfaceTool in [wood, green]:
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var shoots: Array = []  # [where, heading, thickness, metres left]
+	for i in 3:
+		shoots.append([Vector3(dice.randf_range(-0.16, 0.16), 0, 0.03), dice.randf_range(-0.25, 0.25), 0.030, tall * dice.randf_range(0.75, 1.0)])
+	while shoots:
+		var s: Array = shoots.pop_back()
+		var p: Vector3 = s[0]
+		while s[3] > 0.0:
+			s[1] = clampf(s[1] + dice.randfn(0, 0.34) - p.x * 0.30, -1.25, 1.25)  # wanders, but turns back to where it came from
+			var tip: bool = s[3] < 0.5 and p.y > 2.0
+			var to := p + Vector3(sin(s[1]) * 0.24, cos(s[1]) * 0.24 * (-0.5 if tip else 1.0), 0.05 if tip else dice.randfn(0, 0.012))
+			to.z = clampf(to.z, 0.02, 0.45)
+			_twig(wood, p, to, s[2], s[2] * 0.94)
+			if p.y > 0.7:
+				for k in roundi(lerpf(5.0, 13.0, smoothstep(0.7, 3.0, p.y))):
+					_leaf(green, p.lerp(to, dice.randf()) + Vector3(dice.randfn(0, 0.13), dice.randfn(0, 0.11), absf(dice.randfn(0, 0.09))), bloom if dice.randf() < smoothstep(0.25, 0.9, p.y / tall) * 0.75 else -1.0)
+			if s[2] > 0.009 and dice.randf() < 0.17 and p.y > 0.9:
+				shoots.append([to, s[1] + (0.9 if dice.randf() < 0.5 else -0.9), s[2] * 0.6, s[3] * dice.randf_range(0.35, 0.7)])
+			s[2] *= 0.94
+			s[3] -= 0.24
+			p = to
+	var mesh := ArrayMesh.new()
+	wood.generate_tangents()
+	wood.set_material(bark)
+	wood.commit(mesh)
+	green.set_material(leaf)
+	green.commit(mesh)
+	return mesh
+
+
+## A piece of a branch with three sides.
+func _twig(st: SurfaceTool, a: Vector3, b: Vector3, ra: float, rb: float) -> void:
+	var up := (b - a).normalized()
+	var u := up.cross(Vector3.BACK).normalized()
+	var v := up.cross(u)
+	for i in 3:
+		var n := [u * cos(i * TAU / 3) + v * sin(i * TAU / 3), u * cos((i + 1) * TAU / 3) + v * sin((i + 1) * TAU / 3)]
+		for k in [[0, 0], [1, 1], [0, 1], [0, 0], [1, 0], [1, 1]]:  # [which side, bottom or top]
+			st.set_normal(n[k[0]])
+			st.set_uv(Vector2((i + k[0]) * 0.08, b.y if k[1] else a.y))
+			st.add_vertex((b if k[1] else a) + n[k[0]] * (rb if k[1] else ra))
+
+
+## Two triangles, folded along the middle. bloom: colour of a petal, below 0 for a green leaf.
+func _leaf(st: SurfaceTool, at: Vector3, bloom: float) -> void:
+	var b := Basis.from_euler(Vector3(dice.randf_range(-1.1, 0.3), dice.randf_range(-1.0, 1.0), dice.randf_range(-2.4, 2.4))) * dice.randf_range(0.055, 0.105)
+	var tone := dice.randf()
+	st.set_color(Color(0.10, tone, 0.10 * dice.randf(), 1.0 if bloom < 0.0 else bloom * 0.8))
+	for side in [-1.0, 1.0]:
+		st.set_normal((b * Vector3(-0.35 * side, 0, 1) + Vector3(0, 0, 0.05)).normalized())
+		for p in ([Vector3(0, 0, 0), Vector3(0, 1.5, 0), Vector3(0.55 * side, 0.65, 0.22)] if side < 0 else [Vector3(0, 0, 0), Vector3(0.55, 0.65, 0.22), Vector3(0, 1.5, 0)]):
+			st.set_uv(Vector2(0, p.y))
+			st.add_vertex(at + b * p)
+
+
 func _lamps() -> void:
 	var bulb := Car.lamp(Color(0.75, 0.70, 0.60), Color(1.0, 0.72, 0.42), 16.0)
 	get_tree().get_meta("lamp_mats").append(bulb)
@@ -642,6 +721,8 @@ func _lamps() -> void:
 			l.light_energy = 13.0
 			l.light_color = Color(1.0, 0.70, 0.40)
 			l.shadow_enabled = x in [-19.0, 17.8]
+			l.light_size = 0.12  # soft edges that get wider further from what casts them
+			l.light_volumetric_fog_energy = 3.5  # a cone of light in the haze
 			l.distance_fade_enabled = true
 			l.distance_fade_begin = 90.0
 			l.add_to_group("street_lights")

@@ -35,6 +35,7 @@ static func make(what: String) -> Gun:
 		"gun_black": Mats.flat(Color(0.02, 0.02, 0.021), 0.55), "gun_wood": Mats.flat(Color(0.17, 0.07, 0.028), 0.42),
 		"gun_brass": Mats.flat(Color(0.7, 0.45, 0.12), 0.3, 1.0), "gun_dark": Mats.flat(Color(0.006, 0.006, 0.006), 0.8)})
 	g.add_child(model)
+	Mirror.show_in(g)
 	g._bang = Sounds.speaker(g, Sounds.any_of("shot_" + what, g.spec.shots, 1.04), 4.0, 26.0)
 	g._bang.max_polyphony = 6
 	g._works = Sounds.speaker(g, null, -6.0, 4.0)

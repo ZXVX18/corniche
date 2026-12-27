@@ -10,6 +10,7 @@ uniform vec2 dashed = vec2(-99.0);    // x positions of dashed lines
 uniform vec4 zebra[4];                // x0, z0, x1, z1 in world metres; stripes run along the travel direction
 uniform float zebra_along_x[4];
 global uniform float wetness;
+#include "wet.gdshaderinc"
 
 varying vec3 wpos;
 
@@ -49,13 +50,19 @@ void fragment() {
 	col = mix(col, vec3(0.62, 0.60, 0.55) * mix(0.75, 1.0, fine), paint * 0.88);
 	rough = mix(rough, 0.62, paint);
 
-	float damp = smoothstep(0.50, 0.62, mix(big, mid, 0.35)) * wetness;
-	float pool = smoothstep(0.60, 0.66, mix(big, mid, 0.35)) * wetness;
+	float low = mix(big, mid, 0.35) + (wetness - 0.5) * 0.16 - 0.06 * paint;  // where water collects; more of it after dark
+	float damp = smoothstep(0.50, 0.62, low) * min(wetness * 1.6, 1.0);
+	float pool = smoothstep(0.605, 0.650, low);
 	col *= mix(1.0, 0.52, damp);
 	ALBEDO = col;
 	ROUGHNESS = mix(mix(rough, 0.32, damp), 0.03, pool);
-	SPECULAR = mix(0.4, 0.55, damp);
+	SPECULAR = mix(mix(0.4, 0.32, damp), 0.0, smoothstep(0.0, 0.5, pool));
 	AO = arm.r;
 	NORMAL_MAP = texture(normal_tex, uv).rgb;
 	NORMAL_MAP_DEPTH = mix(0.55, 0.0, max(pool, damp * 0.6));
+	float shine = max(pool, damp * 0.55);
+	if (shine > 0.01) {
+		vec2 bend = (texture(normal_tex, uv).xy - 0.5) * mix(0.030, 0.006, pool);
+		EMISSION = wet_light(wpos, bend, 1.0 - pool, grain_at(FRAGCOORD.xy), NORMAL, VIEW) * shine;
+	}
 }

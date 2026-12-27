@@ -32,7 +32,8 @@ common/physics_interpolation=true
 textures/vram_compression/import_s3tc_bptc=true
 textures/vram_compression/import_etc2_astc=false
 textures/default_filters/anisotropic_filtering_level=3
-lights_and_shadows/directional_shadow/soft_shadow_filter_quality=2
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality=3
+lights_and_shadows/positional_shadow/soft_shadow_filter_quality=3
 lights_and_shadows/contact_shadow/enabled=true
 lights_and_shadows/multi_bounce_occlusion/enabled=true
 global_illumination/gi/use_half_resolution=true
@@ -59,4 +60,16 @@ wetness={
 wind={
 "type": "float",
 "value": 1.0
+}
+drift={
+"type": "vec2",
+"value": Vector2(0, 0)
+}
+mirror={
+"type": "sampler2D",
+"value": ""
+}
+mirror_view={
+"type": "mat4",
+"value": Projection(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)
 }

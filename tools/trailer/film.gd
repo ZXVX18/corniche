@@ -423,7 +423,7 @@ func cards() -> void:  # the written words, as pictures with nothing behind them
 	var out := OS.get_cmdline_user_args()[1]
 	for c in [["1a", "Port Asal.", 100, 830], ["1b", "A quiet town by the sea.", 64, 935], ["2a", "32 cars.", 100, 830], ["2b", "None of them yours.", 64, 935],
 			["3a", "36 people.", 100, 830], ["3b", "Just out for a walk.", 64, 935], ["4a", "1 hospital.", 100, 830], ["4b", "You will need it.", 64, 935],
-			["ta", "CORNICHE", 270, 500], ["tb", "A free little open world. Coming soon.", 50, 690],
+			["ta", "CORNICHE", 270, 500], ["tb", "A little open world. Free on GitHub.", 50, 690],
 			["tc", "Car based on Car Concept by Eric Chadwick, CC BY 4.0.   Engine sound by qubodup, tyre sound by Tom Haigh, CC BY 3.0.", 27, 1000]]:
 		var vp := SubViewport.new()
 		vp.size = Vector2i(1920, 1080)

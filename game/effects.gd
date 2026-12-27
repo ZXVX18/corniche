@@ -15,6 +15,8 @@ var blazes := {}  ## car that smokes or burns -> its Blaze
 var boom: AudioStreamPlayer3D
 var _spare: Array[Blaze] = []
 var _flare := OmniLight3D.new()  ## of explosions
+var air: GPUParticles3D  ## dust round the camera
+var spray: GPUParticles3D  ## along the sea wall
 
 
 ## The smoke and flames on one car.
@@ -41,6 +43,8 @@ func _ready() -> void:
 	_burst("soot", 3, 16, 3.4, _matter(_puff(Color(0.05, 0.05, 0.052, 0.95)), Vector2(2.6, 4.8), Vector2(1.0, 5.5), 70.0, -0.8, false, Vector2(0.4, 1.3)))
 	_burst("embers", 3, 60, 1.3, _matter(spark, Vector2(0.015, 0.035), Vector2(6.0, 17.0), 80.0, GRAVITY, true))
 	_burst("debris", 3, 16, 1.6, _matter(_spot(Color(0.03, 0.03, 0.03), 0.0), Vector2(0.05, 0.16), Vector2(4.0, 12.0), 70.0, GRAVITY))
+	_burst("rubber", 28, 3, 1.5, _matter(_puff(Color(0.80, 0.79, 0.78, 0.30)), Vector2(0.55, 1.2), Vector2(0.3, 1.3), 40.0, -0.35, false, Vector2(0.35, 1.5), 0.2))
+	_hang_dust()
 	_mark("scorch", 6)
 	for i in 6:
 		_spare.append(_new_blaze())
@@ -102,6 +106,56 @@ func _ready() -> void:
 		_sounds[s[0]] = Sounds.speaker(self, Sounds.any_of(s[1], s[2], 1.12), s[3], s[4])
 		_sounds[s[0]].max_polyphony = 5
 	_warm_up()
+
+
+## Dust that floats in the sunlight round the camera, and spray where the waves meet the rocks.
+func _hang_dust() -> void:
+	var mote := _puff(Color(1.0, 0.93, 0.80, 0.9))
+	var speck := GradientTexture2D.new()  # soft and round
+	speck.width = 32
+	speck.height = 32
+	speck.fill = GradientTexture2D.FILL_RADIAL
+	speck.fill_from = Vector2(0.5, 0.5)
+	speck.fill_to = Vector2(1.0, 0.5)
+	speck.gradient = Gradient.new()
+	speck.gradient.offsets = [0.0, 0.35, 1.0]
+	speck.gradient.colors = [Color.WHITE, Color(1, 1, 1, 0.55), Color(1, 1, 1, 0)]
+	mote.albedo_texture = speck
+	mote.particles_anim_h_frames = 1
+	mote.particles_anim_v_frames = 1
+	mote.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL  # only visible where the sun gets to it
+	mote.backlight_enabled = true
+	mote.backlight = Color(0.9, 0.8, 0.65)
+	mote.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
+	mote.distance_fade_min_distance = 0.4  # none right in your eye
+	mote.distance_fade_max_distance = 1.2
+	air = _matter(mote, Vector2(0.018, 0.045), Vector2(0.02, 0.16), 180.0, 0.004, false, Vector2(1, 1), 0.3)
+	air.amount = 300
+	air.lifetime = 9.0
+	air.preprocess = 6.0
+	air.process_material.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	air.process_material.emission_box_extents = Vector3(6, 2.6, 6)
+	air.process_material.damping_max = 0.0
+	air.process_material.damping_min = 0.0
+	air.process_material.turbulence_enabled = true
+	air.process_material.turbulence_noise_strength = 0.12
+	air.process_material.turbulence_influence_max = 0.06
+	air.visibility_aabb = AABB(Vector3(-14, -8, -14), Vector3(28, 16, 28))
+	var foam := _puff(Color(1.0, 1.0, 1.0, 0.62))
+	foam.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
+	foam.backlight_enabled = true  # the sun stands behind it
+	foam.backlight = Color.WHITE
+	spray = _matter(foam, Vector2(0.5, 1.5), Vector2(4.5, 9.0), 14.0, 7.5, false, Vector2(0.35, 1.8), 0.1)
+	spray.amount = 130
+	spray.lifetime = 1.4
+	spray.randomness = 1.0
+	spray.process_material.direction = Vector3(0, 1, -0.12)
+	spray.process_material.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	spray.process_material.emission_box_extents = Vector3(26, 0.1, 1.0)
+	spray.visibility_aabb = AABB(Vector3(-30, -2, -6), Vector3(60, 9, 12))
+	for e in [air, spray]:
+		add_child(e)
+		e.emitting = true
 
 
 ## Shows everything once behind the curtain at the start, so that the first shot does not stutter.
@@ -456,6 +510,11 @@ func explode(on: Car, at: Vector3) -> void:
 
 
 func _process(dt: float) -> void:
+	var eye := get_viewport().get_camera_3d()
+	if eye:
+		air.global_position = eye.global_position - eye.global_basis.z * 4.0
+		spray.global_position = Vector3(eye.global_position.x, City.SEA_LEVEL + 0.2, City.PROM.y + 3.0)
+		spray.emitting = absf(eye.global_position.z - City.PROM.y) < 45.0
 	for on: Car in blazes.keys():
 		var b: Blaze = blazes[on]
 		b.global_transform = on.get_global_transform_interpolated() * Transform3D(Basis(), Vector3(0, 0.8, on.middle - (0.0 if on.wreck else on.half.z * 0.62)))

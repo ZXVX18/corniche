@@ -58,6 +58,7 @@ var base := 2.6  ## distance between the axles
 var _good: Transform3D  ## last place it stood properly on its wheels
 var _lost := 0.0
 var _steady := 0.0
+var _smoke := 0.0  ## until the tyres throw up the next puff
 
 
 static func create(kind: String, paint: Color, second := Color.TRANSPARENT) -> Car:
@@ -85,11 +86,13 @@ static func create(kind: String, paint: Color, second := Color.TRANSPARENT) -> C
 		l.spot_angle = 27.0
 		l.spot_attenuation = 0.5  # flatter than in life, or the car behind you burns your rear white
 		l.light_energy = 5.0
+		l.light_volumetric_fog_energy = 0.8
 		l.light_color = Color(1.0, 0.93, 0.8) if kind != "hero" else Color(0.86, 0.93, 1.0)
 		l.visible = false
 		car.add_child(l)
 		car.lamps.append(l)
 	car._make_solid(info, model)
+	Mirror.show_in(car)
 	car._make_sounds()
 	return car
 
@@ -235,6 +238,12 @@ func _sing(throttle: float, dt: float) -> void:
 			slip = maxf(slip, 1.0 - w.get_skidinfo())
 	_slide = lerpf(_slide, slip * smoothstep(2.0, 8.0, linear_velocity.length()), 1.0 - exp(-dt * 12.0))
 	tyres.volume_db = linear_to_db(maxf(_slide, 0.001)) - 4.0
+	_smoke -= dt * _slide
+	if _slide > 0.35 and _smoke < 0.0:
+		_smoke = 0.035
+		for w in _wheels:
+			if w.is_in_contact() and w.get_skidinfo() < 0.6:
+				get_tree().call_group("effects", "burst", "rubber", w.get_contact_point(), Vector3.UP - global_basis.z * 0.4)
 	tyres.pitch_scale = 0.85 + 0.010 * v
 	road.volume_db = linear_to_db(clampf(v / 40.0, 0.001, 1.0)) - 6.0
 	road.pitch_scale = 0.8 + 0.012 * v
@@ -514,7 +523,10 @@ static func _paint(color: Color, flakes: bool) -> StandardMaterial3D:
 	m.albedo_color = color
 	m.metallic = 0.75 if flakes else 0.15
 	m.metallic_specular = 0.6
-	m.roughness = 0.30 if flakes else 0.38
+	m.roughness = 0.33 if flakes else 0.42
+	m.roughness_texture = Mats.wear()  # a little dust here and there
+	m.uv1_triplanar = true
+	m.uv1_scale = Vector3.ONE * 0.55
 	m.clearcoat_enabled = true
 	m.clearcoat = 1.0
 	m.clearcoat_roughness = 0.12 if flakes else 0.14  # sharper coats sparkle along panel edges

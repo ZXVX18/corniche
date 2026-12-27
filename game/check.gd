@@ -17,7 +17,14 @@ func _profile() -> void:
 	for f in ["ssao_enabled", "ssr_enabled", "volumetric_fog_enabled", "glow_enabled"]:
 		tests[f] = func(on: bool) -> void: env.set(f, on)
 	tests["contact shadows"] = func(on: bool) -> void: sun.shadow_contact_shadows_allow = on
-	tests["sun shadows"] = func(on: bool) -> void: sun.shadow_enabled = on
+	if sun.shadow_enabled:
+		tests["sun shadows"] = func(on: bool) -> void: sun.shadow_enabled = on
+	var mirror: Mirror = get_parent().mirror
+	tests["puddle mirror"] = func(on: bool) -> void:
+		mirror.on = on
+		RenderingServer.viewport_set_measure_render_time(mirror.get_viewport_rid(), on)
+	tests["motion blur"] = func(on: bool) -> void: get_parent().daylight.blur.enabled = on
+	tests["clouds"] = func(on: bool) -> void: get_parent().daylight.sky_mat.set_shader_parameter("cover", null if on else -9.0)
 	tests["shadow split blending"] = func(on: bool) -> void: sun.directional_shadow_blend_splits = on
 	var view := get_viewport()
 	var scale := view.scaling_3d_scale
@@ -67,8 +74,13 @@ func _gpu() -> float:
 	var sum := 0.0
 	for i in 16:
 		await RenderingServer.frame_post_draw
-		sum += RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid())
+		sum += _ms()
 	return sum / 16.0
+
+
+## GPU time of the picture and of the mirror below the street.
+func _ms() -> float:
+	return RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid()) + RenderingServer.viewport_get_measured_render_time_gpu(get_parent().mirror.get_viewport_rid()) / 2.0  # every second frame
 
 
 func _process(dt: float) -> void:
@@ -90,7 +102,8 @@ func _ready() -> void:
 		get_window().content_scale_mode = Window.CONTENT_SCALE_MODE_VIEWPORT
 		get_window().content_scale_size = Vector2i(px[0], px[1])
 		fit.call(Vector2i(px[0], px[1]))
-	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
+	for v: Viewport in [get_viewport(), get_parent().mirror]:
+		RenderingServer.viewport_set_measure_render_time(v.get_viewport_rid(), true)
 	for i in 40:
 		await get_tree().process_frame
 	print("CHECK first frames after %.1f s" % (Time.get_ticks_msec() / 1000.0))
@@ -111,7 +124,7 @@ func _ready() -> void:
 		var gpu := 0.0
 		for i in MEASURE:
 			await RenderingServer.frame_post_draw
-			gpu += RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid())
+			gpu += _ms()
 		var ms := (Time.get_ticks_usec() - t0) / 1000.0 / MEASURE
 		var img := get_viewport().get_texture().get_image()
 		var native := img.get_size()

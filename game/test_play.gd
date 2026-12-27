@@ -2000,6 +2000,134 @@ func test_the_screen_shows_rounds_money_and_where_you_aim() -> String:
 	return _first(["rounds without a gun: " + bare if bare else "", "" if "12" in full else "full magazine: " + full, "" if "11" in main.hud.rounds.text else "after a shot: " + main.hud.rounds.text, "" if "1,234" in main.hud.cash.text else "money: " + main.hud.cash.text])
 
 
+# ---------- how it looks ----------
+
+## Everything that is drawn under this node, with each of its materials.
+func _surfaces(root: Node) -> Array:
+	var out := []
+	for g: GeometryInstance3D in root.find_children("*", "GeometryInstance3D", true, false):
+		var mesh: Mesh = g.mesh if g is MeshInstance3D else g.multimesh.mesh if g is MultiMeshInstance3D else null
+		for i in mesh.get_surface_count() if mesh else 0:
+			var m: Material = g.material_override
+			if not m and g is MeshInstance3D:
+				m = g.get_active_material(i)
+			out.append([g, m if m else mesh.surface_get_material(i)])
+	return out
+
+
+func _uses(m: Material, file: String) -> bool:
+	return m is ShaderMaterial and m.shader.resource_path.get_file() == file + ".gdshader"
+
+
+## A puddle shows what stands above it, also when that is outside the picture.
+func test_puddles_mirror_the_street() -> String:
+	await _stand(Vector3(1.6, 0.17, 9.9), WEST)
+	cam.pitch = -0.3
+	await _wait(0.3)
+	var glass: Camera3D = main.mirror.cam
+	var off := 0.0
+	for p: Vector3 in [Vector3(-14, 6, 7), Vector3(-30, 2, 12), Vector3(-9, 0.5, 4)]:
+		var real: Vector2 = cam.unproject_position(p * Vector3(1, -1, 1)) / Vector2(cam.get_viewport().get_visible_rect().size)
+		var seen: Vector2 = glass.unproject_position(p) / Vector2(main.mirror.size)
+		off = maxf(off, real.distance_to(Vector2(seen.x, 1.0 - seen.y)))
+	var in_it := 0
+	var ground := 0
+	for s in _surfaces(main.city):
+		if s[0].layers & Mirror.LAYER:
+			in_it += 1
+			ground += int(_uses(s[1], "road") or _uses(s[1], "sea"))
+	var all_in := func(root: Node) -> bool: return root.find_children("*", "MeshInstance3D", true, false).all(func(m: MeshInstance3D) -> bool: return m.layers & Mirror.LAYER != 0)
+	return _first([_between(off, 0.0, 0.01, "how far the reflection is off, in pictures"), _between(in_it, 100, 1e5, "things in the mirror"), _between(ground, 0, 0, "roads in their own mirror"),
+		"" if all_in.call(player) else "you have no reflection", "" if all_in.call(_car("sedan")) else "cars have no reflection", "" if glass.cull_mask == Mirror.LAYER else "the mirror shows too much"])
+
+
+func test_motion_blur_does_not_depend_on_the_frame_rate() -> String:
+	var fast := MotionBlur.share(1.0 / 60.0) / 60.0  # what one frame moves is proportional to its length
+	var slow := MotionBlur.share(1.0 / 30.0) / 30.0
+	var on: bool = main.daylight.blur.enabled and main.daylight.blur.needs_motion_vectors
+	return _first(["" if on else "it is off", _between(fast / slow, 0.99, 1.01, "blur at 60 frames compared with 30"), _between(MotionBlur.share(1.0 / 60.0), 0.2, 1.0, "part of a frame the shutter is open"),
+		_between(MotionBlur.share(0.0001), 0.0, 1.0, "part of a very short frame")])
+
+
+func test_light_shines_through_skin_but_not_through_clothes() -> String:
+	for p in [player] + main.city.people:
+		var body: Array = _surfaces(p).filter(func(s: Array) -> bool: return _uses(s[1], "person"))
+		if body.size() < 2:
+			return "%s has no skin" % p.name
+		for s in body:
+			var tone: Vector3 = s[1].get_shader_parameter("skin")
+			if tone.length() < 0.02 or tone.x <= tone.z:
+				return "skin colour %s" % tone
+	return ""
+
+
+func test_no_large_surface_is_plain() -> String:
+	var plain := {}
+	for s in _surfaces(main.city.get_node("Ground")) + _surfaces(main.city.get_node("SeaWall")) + main.city.find_children("Ground", "MeshInstance3D", false, false).map(func(m: MeshInstance3D) -> Array: return [m, m.mesh.surface_get_material(0)]):
+		var m: Material = s[1]
+		if not (_uses(m, "road") or _uses(m, "paving") or (m is ORMMaterial3D and m.normal_texture and m.orm_texture)):
+			plain[m] = true
+	var g: MeshInstance3D = main.city.get_node("Ground")
+	var paved := range(g.mesh.get_surface_count()).filter(func(i: int) -> bool: return _uses(g.mesh.surface_get_material(i), "paving")).size()
+	return _first(["%d surfaces without photo, bumps and shine" % plain.size() if plain else "", _between(paved, 3, 20, "kinds of pavement with stains")])
+
+
+func test_the_sky_has_air_and_clouds_that_drift() -> String:
+	var sky: ShaderMaterial = main.daylight.sky_mat
+	var was: Vector2 = main.daylight.drift
+	await _wait(1.0)
+	var moved: float = main.daylight.drift.distance_to(was)
+	var noon: Vector3 = sky.get_shader_parameter("sun_dir")
+	main.set_hour(17.0)
+	var early: Vector3 = sky.get_shader_parameter("sun_dir")
+	main.set_hour(18.2)
+	return _first(["" if sky.get_shader_parameter("puffs") is Texture3D else "no clouds", _between(moved, 0.0001, 1.0, "drift of the clouds in a second"), _between(early.y - noon.y, 0.05, 0.5, "how much higher the sun is at 17:00")])
+
+
+func test_colours_are_graded_by_the_hour() -> String:
+	var look := func(h: float) -> Array:
+		main.set_hour(h)
+		var g: Gradient = main.daylight.env.adjustment_color_correction.gradient
+		return [g.sample(0.0), g.sample(0.25), g.sample(0.8), g.sample(1.0)]
+	var night: Array = look.call(21.0)
+	var day: Array = look.call(18.2)
+	return _first([_between(maxf(day[0].get_luminance(), night[0].get_luminance()), 0.0, 0.03, "black"), _between(minf(day[3].get_luminance(), night[3].get_luminance()), 0.95, 1.0, "white"),
+		_between(night[1].b - night[1].r, 0.02, 0.2, "blue in the shadows at night"), _between(day[2].r - day[2].b, 0.01, 0.15, "warmth of the light by day"),
+		"" if day[1].b - day[1].r < night[1].b - night[1].r else "day and night look the same"])
+
+
+func test_plants_climb_the_houses_and_each_is_different() -> String:
+	var sizes := {}
+	for v: MeshInstance3D in main.city.vines:
+		var box := v.get_aabb()
+		sizes[box.size.snappedf(0.001)] = true
+		if box.size.y < 2.0 or box.size.z > 1.2 or v.global_position.y > 0.3:
+			return "a plant of %s at %s" % [box.size, v.global_position]
+	return _first([_between(main.city.vines.size(), 8, 40, "plants"), _between(sizes.size(), main.city.vines.size(), main.city.vines.size(), "different ones")])
+
+
+func test_dust_hangs_in_the_air_where_you_are() -> String:
+	await _stand(Vector3(66, 0.17, 27), WEST)
+	var here: float = main.effects.air.global_position.distance_to(cam.global_position)
+	var at_sea: bool = main.effects.spray.emitting
+	var along: float = absf(main.effects.spray.global_position.x - cam.global_position.x)
+	await _stand(Vector3(-60, 0.17, -52), WEST)
+	return _first(["" if main.effects.air.emitting else "no dust", _between(maxf(here, main.effects.air.global_position.distance_to(cam.global_position)), 0.0, 6.0, "metres from you to the dust"),
+		"" if at_sea else "no spray at the sea wall", "" if not main.effects.spray.emitting else "spray behind the houses", _between(along, 0.0, 6.0, "metres along the shore from you to the spray")])
+
+
+func test_tyres_smoke_in_a_handbrake_turn_only() -> String:
+	await _drive("hero", Vector3(150, 0.05, 9), WEST)
+	var puffs := func() -> int: return main.effects._bursts.rubber[1]
+	await _hold([KEY_W], 1.6)
+	await _wait(0.5)
+	var before: int = puffs.call()  # pulling away may spin the wheels
+	await _wait(0.4)
+	var rolling: int = puffs.call()
+	await _hold([KEY_SPACE, KEY_A], 0.7)
+	return _first([_between(rolling, before, before, "puffs while rolling straight"), "" if puffs.call() != rolling else "no smoke"])
+
+
 func test_city_life_first() -> String:
 	return await _city_life(1, 150)
 

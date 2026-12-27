@@ -35,7 +35,8 @@ func setup(id: String, clip: String, offset := 0.0) -> Person:
 	add_child(body)
 	sk = body.find_children("*", "Skeleton3D", true, false)[0]
 	for m: MeshInstance3D in sk.find_children("*", "MeshInstance3D", true, false):
-		m.layers = 2  # blood and holes land on layer 1 only
+		m.layers = 2 | Mirror.LAYER  # blood and holes land on layer 1 only
+	Mats.flesh(sk, id)
 	_sex = "f" if id.begins_with("female") else "m"
 	_clip = clip
 	anim = AnimationPlayer.new()

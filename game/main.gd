@@ -2,6 +2,7 @@ extends Node3D
 
 var daylight := Daylight.new()
 var city := City.new()
+var mirror := Mirror.new()
 var sounds: Sounds
 var effects: Effects
 var hud: Hud
@@ -16,7 +17,7 @@ const KEYS := {
 const BUTTONS := {"shoot": MOUSE_BUTTON_LEFT, "aim": MOUSE_BUTTON_RIGHT, "gun_down": MOUSE_BUTTON_WHEEL_UP, "gun_up": MOUSE_BUTTON_WHEEL_DOWN}
 
 
-const PIXELS := 1.2e6  ## internal resolution cap; TAA plus MetalFX spatial scaling fill in the rest (MetalFX temporal turns blocky against a bright sky)
+const PIXELS := 1.1e6  ## internal resolution cap; TAA plus MetalFX spatial scaling fill in the rest (MetalFX temporal turns blocky against a bright sky)
 
 
 func fit_resolution(s := get_window().size) -> void:
@@ -29,8 +30,11 @@ func _ready() -> void:
 	fit_resolution()
 	get_tree().auto_accept_quit = false  # see leave()
 	get_tree().set_meta("lamp_mats", [])
+	daylight.mirror = mirror
+	add_child(mirror)
 	add_child(daylight)
 	add_child(city)
+	Mirror.show_city(city)
 	set_hour(hour)
 	print("START engine %d ms, city built in %d ms" % [t0, Time.get_ticks_msec() - t0])
 	if "--check" in OS.get_cmdline_user_args():

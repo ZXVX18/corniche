@@ -19,7 +19,11 @@ void fragment() {
 	}
 	base *= mix(0.72, 1.08, texture(noise_tex, UV * 0.35).r);
 	ALBEDO = base;
-	ROUGHNESS = 0.92;
+	// threads, seen from close by only
+	vec2 weave = sin(UV * vec2(900.0, 900.0)) * smoothstep(0.004, 0.0008, fwidth(UV.x) + fwidth(UV.y));
+	vec2 sag = vec2(texture(noise_tex, UV * 0.9).r, texture(noise_tex, UV.yx * 0.9 + 0.3).r) - 0.5;
+	NORMAL = normalize(NORMAL + TANGENT * (weave.x * 0.12 + sag.x * 0.35) + BINORMAL * (weave.y * 0.12 + sag.y * 0.35));
+	ROUGHNESS = mix(0.80, 1.0, texture(noise_tex, UV * 1.7).r);
 	SPECULAR = 0.2;
 	BACKLIGHT = base * 0.55;
 	if (!FRONT_FACING) NORMAL = -NORMAL;
