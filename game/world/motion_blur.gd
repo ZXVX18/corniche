@@ -9,6 +9,7 @@ var _shader: RID
 var _pipeline: RID
 var _sampler: RID
 var _was := Projection.IDENTITY
+var _stood := Vector3.INF  ## where the camera was
 
 
 ## The part of a frame during which the shutter is open. Long frames move further, so it is smaller there.
@@ -46,7 +47,9 @@ func _render_callback(_type: int, data: RenderData) -> void:
 	var now := scene.get_cam_projection() * Projection(Transform3D(view.basis.orthonormalized().inverse(), Vector3.ZERO))
 	var back := _was * now.inverse()
 	_was = now
-	if size.x == 0 or size.y == 0:
+	var jump := _stood.distance_to(view.origin) > 4.0  # a cut to another place is not a movement
+	_stood = view.origin
+	if jump or size.x == 0 or size.y == 0:
 		return
 	if not buffers.has_texture("blur", "copy"):
 		buffers.create_texture("blur", "copy", RenderingDevice.DATA_FORMAT_R16G16B16A16_SFLOAT,

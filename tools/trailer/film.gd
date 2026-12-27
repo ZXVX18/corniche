@@ -30,6 +30,9 @@ func _run() -> void:
 			RenderingServer.force_draw(false, root.get_process_delta_time()))
 	root.add_child(cam)
 	m.fit_resolution(Vector2i(640, 360))  # no need to hurry here: full resolution
+	m.mirror.share = 0.8
+	m.mirror.mesh_lod_threshold = 1.0
+	RenderingServer.frame_pre_draw.connect(func() -> void: m.daylight.blur.dt = 1.0 / 60.0)  # the shutter of a film camera at 30 frames a second
 	root.content_scale_factor = 1.6  # most people will watch this on a phone
 	m.hud._show = 0.0
 	m.hud._armed = true
@@ -149,10 +152,12 @@ func crossing() -> void:
 
 
 func market() -> void:
-	m.set_hour(18.6)
+	m.set_hour(18.9)
 	t.start(7)
 	for i in 9:
-		extra(["female_adult_15", "male_adult_12", "male_adult_08", "female_adult_05", "male_adult_14"][i % 5], Vector3(-24.6 - i * 2.0, 0.17, -46.9 + (i % 3 - 1) * 0.35), -PI / 2).set_off(t)
+		var w := extra(["female_adult_15", "male_adult_12", "male_adult_08", "female_adult_05", "male_adult_14"][i % 5], Vector3(-24.6 - i * 2.0, 0.17, -46.9 + (i % 3 - 1) * 0.35), -PI / 2)
+		w._clip = w._sex + "_walk_neutral"
+		w.set_off(t)
 	watch(Vector3(-18.6, 1.6, -47.9), Vector3(-60, 2.4, -49.0), 44)
 	await frames(30)
 	action()
@@ -228,7 +233,7 @@ func fast() -> void:  # low behind the hero car, then in front of it
 
 
 func stall() -> void:  # straight through the market
-	m.set_hour(18.6)
+	m.set_hour(18.9)
 	t.start(5, 0, 6)
 	var s: Vector3 = m.city.stalls[3].global_position
 	var c := car("wagon")
@@ -385,9 +390,9 @@ func night() -> void:
 	c.place(c.global_transform, Vector3(-17, 0, 0))
 	key(KEY_W, true)
 	action()
-	for i in 90:
+	for i in 90:  # low behind it, so that the wet street shows the shops and the lamps
 		var x := c.get_global_transform_interpolated()
-		watch(x * Vector3(-3.0 + i * 0.045, 0.75, -6.0 + i * 0.02), x * Vector3(0, 0.75, 0.6), 46)
+		watch(x * Vector3(1.75 + i * 0.004, 0.55, 6.6 - i * 0.012), x * Vector3(0.7, 0.95, -6.0), 50)
 		await process_frame
 	key(KEY_W, false)
 

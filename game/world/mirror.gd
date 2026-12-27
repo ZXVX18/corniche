@@ -4,8 +4,8 @@ class_name Mirror extends SubViewport
 ## "mirror_view" says where each point of the street was in it, so nothing trails behind when you move.
 
 const LAYER := 1 << 19  ## only things on this layer are drawn, see show_in()
-const SHARE := 0.22  ## of the window's width and height
 
+var share := 0.22  ## of the window's width and height
 var on := true
 var cam := Camera3D.new()
 var _env := Environment.new()
@@ -54,7 +54,7 @@ func _process(_dt: float) -> void:
 	var eye := get_tree().root.get_camera_3d()
 	if not eye or not on or Engine.get_frames_drawn() % 2:
 		return
-	var view := Vector2i(get_tree().root.get_visible_rect().size * SHARE)
+	var view := Vector2i(get_tree().root.get_visible_rect().size * share)
 	if size != view:
 		size = view
 	var t := eye.get_global_transform_interpolated()

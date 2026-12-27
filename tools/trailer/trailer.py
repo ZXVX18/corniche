@@ -2,7 +2,6 @@
 Run: /Applications/Blender.app/Contents/Resources/5.3/python/bin/python3.13 tools/trailer/trailer.py [film [scene ...]] [music] [cut]
 Everything lands in shots/trailer, the finished film is shots/trailer.mp4. Needs ffmpeg."""
 import pathlib, re, subprocess, sys, wave
-from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -29,8 +28,8 @@ def film(scenes):
         print(s, *re.findall(r"CUT .*|SCRIPT ERROR.*", text) or ["no result"], flush=True)
 
     try:
-        with ThreadPoolExecutor(2) as two:
-            list(two.map(one, scenes or [n for n, _, _ in CUT if n] + ["cards"]))
+        for s in scenes or [n for n, _, _ in CUT if n] + ["cards"]:  # one at a time: a second window takes the keys away from the first
+            one(s)
     finally:
         size.unlink()
 
